@@ -19,6 +19,15 @@ fi
 curl -s -o /dev/null "http://127.0.0.1:$PORT/" || { printf 'error: the hall did not answer on :%s — see %s\n' "$PORT" "$RUN/hall.log" >&2; exit 1; }
 printf 'odrerir: the Live Hall is up at http://127.0.0.1:%s/\n' "$PORT"
 [ "${ODRERIR_NO_WINDOW:-0}" = 1 ] && exit 0
-yapp="${YMIR_SHORTCUT_BIN:-$HOME/.local/bin}/ymir-app"
-if [ -x "$yapp" ]; then exec "$yapp" odrerir; fi
+# NEVER HAND BACK TO THE DOOR THAT CALLED US (2026-12-03). ymir-app runs this file to launch the app; this file
+# used to `exec ymir-app odrerir` for the window, and ymir-app ran this file again: one endless exec chain per
+# click, about 160 bash and curl a second. So: when ymir-app started us (YMIR_APP_LAUNCHING=odrerir), or we
+# already handed to it once (ODRERIR_HANDED=1, for a ymir-app too old to set the mark), open the window here.
+if [ "${YMIR_APP_LAUNCHING:-}" = odrerir ] || [ "${ODRERIR_HANDED:-0}" = 1 ]; then
+  shell="${YMIR_RUNTIME_DIR:-}/scripts/electron.sh"
+  if [ -n "${YMIR_RUNTIME_DIR:-}" ] && [ -f "$shell" ]; then exec bash "$shell" start --view odrerir; fi
+else
+  yapp="${YMIR_SHORTCUT_BIN:-$HOME/.local/bin}/ymir-app"
+  if [ -x "$yapp" ]; then export ODRERIR_HANDED=1; exec "$yapp" odrerir; fi
+fi
 command -v xdg-open >/dev/null 2>&1 && xdg-open "http://127.0.0.1:$PORT/" >/dev/null 2>&1 || true

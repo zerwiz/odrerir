@@ -9,3 +9,4 @@ jobs:
         with: { node-version: 24 }
       - run: ./install.sh
       - run: ./install.sh --check
+      - run: bash tests/test-start-ends.sh

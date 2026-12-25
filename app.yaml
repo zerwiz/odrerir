@@ -19,3 +19,4 @@ ymir:
     - { name: desktop-shell, need: optional }   # scripts/electron.sh opens its window; without it, a browser does
   packages: []
 history: "cut from zerwiz/ymir apps/odrerir with git filter-repo, 2026-11-19"
+# plan 449 (2026-12): the page is the adoption Live Hall; Ymir additions (Book, Truth, near loop) sit outside it; loopback only.

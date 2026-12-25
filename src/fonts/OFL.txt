@@ -1,0 +1,3 @@
+The fonts in this folder are distributed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org): Cormorant (Christian Thalmann, Catharsis Fonts), Newsreader (Production Type),
+IBM Plex Mono (IBM Corp.) and Noto Sans Runic (Google). Files are copied unmodified from the @fontsource packages.

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import mainRaw from '../hall/lh-main.html?raw';
 import sagaRaw from '../hall/lh-saga.json?raw';
 import boardJs from '../hall/lh-board.js?raw';
+import { feedAge } from '../board-age';
 
 /**
  * LivehallBoard — the hall's own board, THE SAME LAYOUT AS IT HAD on the Astro
@@ -11,8 +12,13 @@ import boardJs from '../hall/lh-board.js?raw';
  * marks + freeform + the 512-byte queue guard · stack navigation · the carved
  * ledger thread rows · the dispatch picker · fail-closed render) are carried
  * VERBATIM via vite ?raw, and the original kit (cloth.css + livehall.css)
- * applies scoped to #livehall (lh-scoped.css). Read-only, always — exactly as
+ * applies scoped to the page wrapper (lh-scoped.css). Read-only, always — exactly as
  * the Astro board was.
+ *
+ * PLAN 449: the board script is untouched. Its honesty about the feed's age is added OUTSIDE it: after the script
+ * has run, this component reads `/livehall.json` itself and paints a red STALE badge beside the provenance line when
+ * the feed was written more than 24 hours ago, and marks `#livehall[data-feed]` live | stale | absent (a missing
+ * feed is the script's own saga sample and its "Not connected" note).
  */
 export default function LivehallBoard() {
   const ran = useRef(false);
@@ -42,6 +48,37 @@ export default function LivehallBoard() {
     } catch {
       /* fail-closed: the tale and the snapshot stay unpainted, nothing crashes */
     }
+
+    // 3. the feed's age, beside the provenance line (outside the verbatim script).
+    const paint = () => {
+      fetch('/livehall.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((feed: { generated_at?: string } | null) => {
+          const age = feed ? feedAge(feed.generated_at, Date.now()) : ({ state: 'unreadable' } as const);
+          root.dataset.feed = age.state === 'live' ? 'live' : age.state === 'stale' ? 'stale' : 'absent';
+          let badge = document.getElementById('lh-stale');
+          if (age.state !== 'stale') {
+            badge?.remove();
+            return;
+          }
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.id = 'lh-stale';
+            badge.className = 'lh-stale';
+            badge.setAttribute('role', 'status');
+            document.getElementById('lh-asof')?.insertAdjacentElement('beforebegin', badge);
+          }
+          badge.textContent = age.label;
+        })
+        .catch(() => {
+          root.dataset.feed = 'absent';
+        });
+    };
+    paint();
+    document.getElementById('lh-refresh')?.addEventListener('click', () => setTimeout(paint, 600));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) paint();
+    });
   }, []);
 
   return <div className="lh-host" dangerouslySetInnerHTML={{ __html: mainRaw }} />;

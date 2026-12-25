@@ -31,7 +31,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // feed is the job's last write, not a build-time bake. No file → 404 → the
 // board honestly keeps the saga's tale rather than inventing rows.
 function livehallFeed(): Plugin {
-  const snapshot = path.resolve(HERE, 'public/livehall.json');
+  // ODRERIR_FEED names another file (the browser-layout test serves fixtures through it); by default the release's own link.
+  const snapshot = process.env.ODRERIR_FEED ? path.resolve(process.env.ODRERIR_FEED) : path.resolve(HERE, 'public/livehall.json');
   const serve: Connect.NextHandleFunction = (req, res, next) => {
     if ((req.url ?? '').split('?')[0] !== '/livehall.json') return next();
     try {
@@ -54,8 +55,40 @@ function livehallFeed(): Plugin {
   };
 }
 
+// THE TRUTH WING'S DOOR (plan 449 Step 5): `/truth/<panel>.json` is read at request time from the app's state dir
+// (`<state>/truth/`), where Ymir's hall-snapshot job copies each owner job's dated output — the lore audit's own file,
+// wrapped with that file's own mtime. Only a plain `<name>.json` is served (no path climbing), loopback only, read only;
+// no file → 404 → the panel says "absent". The hall never measures: it serves what the owner wrote.
+function truthFeed(): Plugin {
+  const dir = path.join(
+    process.env.YMIR_APP_STATE_DIR ?? path.join(process.env.XDG_STATE_HOME ?? path.join(process.env.HOME ?? '', '.local/state'), 'odrerir'),
+    'truth',
+  );
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    const m = /^\/truth\/([a-z][a-z0-9-]*)\.json$/.exec((req.url ?? '').split('?')[0]);
+    if (!m) return next();
+    try {
+      const body = fs.readFileSync(path.join(dir, `${m[1]}.json`));
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+      res.end('{}');
+    }
+  };
+  return {
+    name: 'ymir-truth-feed',
+    configureServer(server) {
+      server.middlewares.use(serve);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serve);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), livehallFeed()],
+  plugins: [react(), livehallFeed(), truthFeed()],
   base: './',
   server: {
     host: HALL_HOST,

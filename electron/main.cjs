@@ -9,7 +9,10 @@ const { spawn } = require('node:child_process');
 const http = require('node:http');
 const path = require('node:path');
 
-const ROOT = path.resolve(__dirname, '..', '..', '..');
+// This release's root (where its own start.sh lives). It used to be `../../..` — the app HOME after the split — which
+// held no scripts/start.sh (plan 449 Step 4); the raise now resolves through electron/raise.cjs.
+const APP_ROOT = path.resolve(__dirname, '..');
+const { ensureHall: raiseHall } = require('./raise.cjs');
 // A desktop shell is a LOCAL seat: it never wears a tunnel. A non-loopback URL
 // (a *.example.org hostname, say) is refused, not honoured - Cloudflare has no
 // business inside an Electron window.
@@ -72,18 +75,8 @@ function reachable(url) {
   });
 }
 
-async function ensureHall() {
-  if (await reachable(HALL)) return true;
-  // The hall is raised by the start script's service stanza; if that wasn't
-  // run, ask it to bring every Ymir surface up rather than fight it here.
-  const script = path.join(ROOT, 'scripts', 'start.sh');
-  const child = spawn('bash', [script], { cwd: ROOT, detached: true, stdio: 'ignore' });
-  child.unref();
-  for (let i = 0; i < 40; i += 1) {
-    await new Promise((r) => setTimeout(r, 1000));
-    if (await reachable(HALL)) return true;
-  }
-  return false;
+function ensureHall() {
+  return raiseHall({ url: HALL, reachable, spawn, appRoot: APP_ROOT, runtimeDir: process.env.YMIR_RUNTIME_DIR || '' });
 }
 
 function targetDisplay() {

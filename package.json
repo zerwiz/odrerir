@@ -1,7 +1,7 @@
 {
   "name": "@zerwiz/odrerir",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "Óðrerir — the Ymir fleet's Live Hall, rebuilt as a Hlidskjalf-type app: React + Vite, the ember cloth, the halls buttons, the tickets + plans boards in one anatomy.",
   "main": "electron/main.cjs",
@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/units.test.mjs && node tests/layout.test.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.2",
     "vite": "^6.4.6"
   },

@@ -23,14 +23,13 @@
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 body {
   margin: 0;
   background: #0e0c09;
   color: var(--hall-bone);
   font-family: var(--ymir-font-body, Georgia, serif);
-  overflow: hidden;
 }
 
 /* ── the hearth ─────────────────────────────────────────────── */
@@ -44,7 +43,7 @@ body {
 }
 
 /* ── the top: mast · boards · halls buttons ─────────────────── */
-.hall-top {
+.add-top {
   position: relative;
   z-index: 2;
   display: flex;
@@ -56,19 +55,19 @@ body {
   background: var(--hall-glass-strong);
   backdrop-filter: blur(10px);
 }
-.hall-mast {
+.add-mast {
   font-family: var(--ymir-font-mono, monospace);
   font-size: 0.74rem;
   letter-spacing: 0.18em;
   color: var(--hall-bone);
   white-space: nowrap;
 }
-.hall-links {
+.add-links {
   display: inline-flex;
   gap: 0.8rem;
   margin-left: auto;
 }
-.hall-back {
+.add-link {
   color: var(--hall-bone-dim);
   text-decoration: none;
   font-family: var(--ymir-font-mono, monospace);
@@ -76,10 +75,10 @@ body {
   border-bottom: 1px solid transparent;
   transition: color 120ms;
 }
-.hall-back:hover {
+.add-link:hover {
   color: var(--hall-bone);
 }
-.hall-back[data-here='1'] {
+.add-link[data-here='1'] {
   color: var(--hall-bronze);
   border-bottom-color: var(--hall-bronze);
 }
@@ -106,21 +105,13 @@ body {
   color: #0e0c09;
 }
 
-/* ── the stage ──────────────────────────────────────────────── */
-/* the hall board is the ORIGINAL <main id="livehall">, carried whole — its
-   wrapper is scanty so the board's own (restored) layout is the one that
-   shows (2026-09-24: never simplify). */
-.hall-stage {
+/* ── the additions shell ─────────────────────────────────────── */
+/* The adoption page (`.lh-page`) owns the base route and the normal page scroll; everything below belongs to the
+   "Ymir additions" shell only (plan 449). It scrolls with the page too — no nested scroll frame. */
+.add-shell { position: relative; min-height: 100vh; }
+.add-wrap {
   position: relative;
   z-index: 1;
-  height: calc(100% - 60px);
-  overflow-y: auto;
-}
-.hall-wrap {
-  position: relative;
-  z-index: 1;
-  height: calc(100% - 60px);
-  overflow-y: auto;
   padding: 1.2rem 1.4rem 2.5rem;
 }
 .shead {
@@ -751,10 +742,10 @@ a.source:hover {
   .td-strip {
     grid-template-columns: repeat(3, 1fr);
   }
-  .hall-top {
+  .add-top {
     gap: 0.5rem;
   }
-  .hall-links {
+  .add-links {
     margin-left: 0;
     order: 3;
     width: 100%;
@@ -766,3 +757,51 @@ a.source:hover {
    `#livehall` appeared 0 times in the bundle and the board rendered with no kit at all.
    It is imported in src/main.tsx after this file, which keeps the kit's intended order
    (the kit wins over the hall's own rules). Measured 2026-10-11. */
+
+/* ── the adoption page frame (plan 449 Step 1) ──────────────────
+   `.lh-page` carries the carved cloth's own rules (lh-scoped.css). These few lines only give it the page: the
+   background, the room above the fixed dock, and the red stale badge beside the provenance line. */
+.lh-page { min-height: 100vh; padding-bottom: 3.2rem; }
+.lh-page .lh-host { display: block; }
+.lh-stale {
+  display: inline-block;
+  margin-right: .8rem;
+  padding: .12rem .5rem;
+  border: 1px solid #c2584a;
+  background: rgba(124, 58, 48, .28);
+  color: #e58a7c;
+  font-family: var(--ymir-font-mono, monospace);
+  font-size: .62rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+/* ── "Ymir additions" — outside the adoption frame, in the Hlidskjalf panel style ── */
+.add-dock {
+  position: fixed;
+  z-index: 3000;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem .9rem;
+  max-width: calc(100vw - 2rem);
+  padding: .45rem .8rem;
+  border: 1px solid var(--hall-bronze-deep);
+  border-radius: 4px;
+  background: var(--hall-glass-strong);
+  backdrop-filter: blur(10px);
+  font-family: var(--ymir-font-mono, monospace);
+  font-size: .66rem;
+}
+.add-dock-label { color: var(--hall-bronze); letter-spacing: .18em; text-transform: uppercase; padding-right: .4rem; border-right: 1px solid var(--hall-steel); }
+.add-dock a { color: var(--hall-bone-dim); text-decoration: none; }
+.add-dock a:hover { color: var(--hall-bone); }
+.book-tabs { position: relative; z-index: 1; display: flex; gap: 1rem; margin: 0 0 1rem; font-family: var(--ymir-font-mono, monospace); font-size: .72rem; }
+.book-tabs a { color: var(--hall-bone-dim); text-decoration: none; border-bottom: 1px solid transparent; }
+.book-tabs a[data-here='1'] { color: var(--hall-bronze); border-bottom-color: var(--hall-bronze); }
+.truth-badge { margin-left: auto; font-family: var(--ymir-font-mono, monospace); font-size: .66rem; }
+.truth-badge.ok { color: #22c55e; }
+.truth-badge.red { color: #e58a7c; }
+.truth-badge.dim { color: var(--hall-bone-dim); }

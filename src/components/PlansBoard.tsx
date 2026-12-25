@@ -1,182 +1,128 @@
 import { useEffect, useMemo, useState } from 'react';
-import { skuldCall, skuldInit } from '../skuld';
 import { esc, stBadge } from '../board';
-import SkuldStatusChip from './SkuldStatus';
+import { fetchPlan, fetchPlans, NEW_PLAN_LINE, PLANS_DOOR, type PlanDetail, type PlanList } from '../plans';
 
 /**
- * PlansBoard — the roadmap, wearing the SAME anatomy and skin as the tickets
- * board (plan 55 law): the same table with status badges, a +new door that
- * reveals an inline panel, and a detail sheet with the plan's body and the
- * tickets it rides. Every plan is cut from the tickets — a plan's tickets must
- * exist before the plan does.
+ * PlansBoard — the roadmap, in the SAME anatomy and skin as the tickets board, reading ONE source (plan 449):
+ * the plan ledger's files through the gate's door `/api/plans` (and `/api/plans/<n>` for the detail sheet). Skuld's
+ * plans tools are not called, and there is no create form — plans are files, so the board shows the copyable line
+ * that cuts one. Read-only.
  */
-function cells(line: string): { id: string; ns: string; st: string; tickets: string; title: string } {
-  const c = line.split('|');
-  return { id: c[0] ?? '', ns: c[1] ?? '', st: c[2] ?? '', tickets: c[3] ?? '', title: c.slice(4).join('|') };
-}
 
 export default function PlansBoard() {
-  const [rows, setRows] = useState<string[]>([]);
-  const [tickets, setTickets] = useState<string[]>([]);
-  const [fStatus, setFStatus] = useState('');
-  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  const [list, setList] = useState<PlanList | null>(null);
+  const [error, setError] = useState('');
+  const [fState, setFState] = useState('');
+  const [fProject, setFProject] = useState('');
+  const [text, setText] = useState('');
   const [newOpen, setNewOpen] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-
-  const statuses = useMemo(() => Array.from(new Set(rows.map((r) => cells(r).st))), [rows]);
-  const visible = useMemo(
-    () => rows.filter((r) => !fStatus || cells(r).st === fStatus),
-    [rows, fStatus],
-  );
+  const [detail, setDetail] = useState<PlanDetail | null>(null);
 
   useEffect(() => {
-    void (async () => {
-      await skuldInit().catch(() => undefined);
-      // only lines carrying the row shape (id|ns|state|…) count — a "no plans"
-      // sentence is the EMPTY state, never a row (2026-09-24).
-      const t = await skuldCall('tickets_list', { namespace: 'ymir' }).catch(() => '');
-      setTickets((t.split('\n') ?? []).filter((r) => r.includes('|')));
-      await loadPlans().catch(() => undefined);
-    })();
-    const onRetry = () => void loadPlans().catch(() => undefined);
-    window.addEventListener('skuld:retry', onRetry);
-    return () => window.removeEventListener('skuld:retry', onRetry);
+    let live = true;
+    fetchPlans((u) => fetch(u))
+      .then((d) => live && setList(d))
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
   }, []);
 
-  async function loadPlans() {
-    const p = await skuldCall('plans_list', { namespace: 'ymir' });
-    const skuldRows = (p.split('\n') ?? []).filter((r) => r.includes('|'));
-    if (skuldRows.length) {
-      setRows(skuldRows);
-      return;
-    }
-    // Skuld's plans table has been empty while the LEDGER carries every plan as a file
-    // (measured 2026-11-05: 200 plans, "(no plans)" on the board). Skuld stays the WRITE
-    // door; the read falls back to the record itself.
-    try {
-      const r = await fetch('/api/plans');
-      const d = (await r.json()) as { plans?: Array<{ n: number; state: string; title: string }> };
-      const rows2 = (d.plans ?? []).map((x) => `${x.n}|ymir|${x.state}|-|${x.title}`);
-      setRows(rows2);
-    } catch {
-      setRows([]);
-    }
-  }
-
-  const d = detail ? detail.split('|') : [];
+  const rows = list?.plans ?? [];
+  const states = useMemo(() => Array.from(new Set(rows.map((r) => r.state))).sort(), [rows]);
+  const projects = useMemo(() => Array.from(new Set(rows.map((r) => r.owner_name ?? '').filter(Boolean))).sort(), [rows]);
+  const visible = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          (!fState || r.state === fState) &&
+          (!fProject || r.owner_name === fProject) &&
+          (!text || `${r.n} ${r.slug} ${r.title}`.toLowerCase().includes(text.toLowerCase())),
+      ),
+    [rows, fState, fProject, text],
+  );
 
   return (
     <>
       <header className="shead">
         <p className="skicker"><span aria-hidden="true">ᛚ</span> the plans · the roadmap</p>
         <h1>the roadmap</h1>
-        <p className="ssub">every plan cut from the tickets — its body, its state, the tickets it rides</p>
+        <p className="ssub">the plan ledger, read-only — each plan's own state, its body one tap away</p>
       </header>
 
       <section className="panel">
         <div className="panel-head">
           <div className="panel-title">
             <span className="glyph" aria-hidden="true">ᛚ</span>
-            the plans <span className="mono dim" style={{ marginLeft: '.4rem', fontSize: '.72rem' }}>{visible.length}</span>
+            the plans{' '}
+            <span className="mono dim" style={{ marginLeft: '.4rem', fontSize: '.72rem' }} data-testid="plans-count">
+              {visible.length}{list && visible.length !== list.total ? ` of ${list.total}` : ''}
+            </span>
           </div>
-          <button type="button" className="td-act" onClick={() => setNewOpen((v) => !v)}>+ new plan</button>
-          <SkuldStatusChip />
+          <button type="button" className="td-act" onClick={() => setNewOpen((v) => !v)}>how to cut a plan</button>
+          <span className="mono dim" style={{ fontSize: '.66rem' }} title={PLANS_DOOR}>
+            source: the plan ledger files · through the gate · {list ? `${list.total} read` : error ? 'NOT read' : 'reading…'}
+          </span>
         </div>
         <div className="panel-body flush">
           <div className="filters">
-            <select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+            <select value={fState} onChange={(e) => setFState(e.target.value)}>
               <option value="">state: any</option>
-              {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              {states.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
+            <select value={fProject} onChange={(e) => setFProject(e.target.value)}>
+              <option value="">project: any</option>
+              {projects.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="find a plan" aria-label="find a plan" />
           </div>
 
           {newOpen && (
             <div style={{ padding: '.7rem .9rem', borderBottom: '1px solid var(--hall-steel)' }}>
-              <form
-                className="book-form"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  const picked = Array.from(e.currentTarget.querySelectorAll<HTMLOptionElement>('#ticket-pick option:checked')).map((o) => parseInt(o.value, 10));
-                  const r = await skuldCall('plans_create', {
-                    namespace: f.get('namespace'),
-                    title: f.get('title'),
-                    body: f.get('body'),
-                    tickets: picked,
-                  });
-                  setMsg({ cls: /created/.test(r) ? 'ok' : 'err', text: r });
-                  if (/created/.test(r)) {
-                    setNewOpen(false);
-                    await loadPlans();
-                  }
-                }}
-              >
-                <div className="book-row">
-                  <select name="namespace" defaultValue="ymir" style={{ background: 'var(--hall-bg)', color: 'var(--hall-bone)', border: '1px solid var(--hall-steel)', borderRadius: 2, padding: '.5rem .6rem' }}>
-                    <option>ymir</option>
-                  </select>
-                </div>
-                <input name="title" placeholder="plan title" required />
-                <textarea name="body" rows={4} placeholder="the plan's body — anything plan-sized is written first" required />
-                <div className="book-row" style={{ alignItems: 'flex-start' }}>
-                  <select name="tickets" id="ticket-pick" multiple size={6} style={{ minHeight: '7.5rem', background: 'var(--hall-bg)', color: 'var(--hall-bone)', border: '1px solid var(--hall-steel)', borderRadius: 2, padding: '.3rem .4rem', font: 'inherit' }}>
-                    {tickets.length === 0 && <option disabled>reading the tickets…</option>}
-                    {tickets.map((t) => {
-                      const c = t.split('|');
-                      return <option key={c[0]} value={c[0]}>{c[2]}/{c[1]}  {c[5]}</option>;
-                    })}
-                  </select>
-                  <span className="mono dim" style={{ fontSize: '.68rem' }}>press to pick the tickets the plan rides (multiselect)</span>
-                  <button type="submit">cut the plan</button>
-                </div>
-                {msg && <div className={`msg ${msg.cls}`}>{msg.text}</div>}
-              </form>
+              <p className="mono dim" style={{ fontSize: '.72rem', margin: '0 0 .4rem' }}>
+                Plans are files, not rows: this page cannot cut one. Run this from a Ymir checkout:
+              </p>
+              <code className="mono" data-testid="new-plan-line" style={{ userSelect: 'all' }}>{NEW_PLAN_LINE}</code>
             </div>
           )}
 
+          {error && <div className="msg err" role="alert">the plans door did not answer: {esc(error)}</div>}
+
           <table className="tick-table">
             <thead>
-              <tr><th>ID</th><th>title</th><th>state</th><th>rides</th></tr>
+              <tr><th>ID</th><th>title</th><th>state</th><th>project</th></tr>
             </thead>
             <tbody>
-              {visible.length === 0 && (
-                <tr><td colSpan={4} className="dim" style={{ padding: '.6rem .7rem' }}>no plans cut yet — the tickets board waits at #/tickets</td></tr>
+              {!error && list && visible.length === 0 && (
+                <tr><td colSpan={4} className="dim" style={{ padding: '.6rem .7rem' }}>no plan matches</td></tr>
               )}
-              {visible.map((r) => {
-                const c = cells(r);
-                return (
-                  <tr
-                    key={c.id}
-                    onClick={async () => {
-                      const raw = await skuldCall('plans_get', { id: parseInt(c.id, 10) });
-                      setDetail(raw);
-                    }}
-                  >
-                    <td className="mono dim">#{esc(c.id)}</td>
-                    <td>{esc(c.title)}</td>
-                    <td dangerouslySetInnerHTML={{ __html: stBadge(c.st) }} />
-                    <td className="mono dim">{esc(c.tickets || '-')}</td>
-                  </tr>
-                );
-              })}
+              {visible.map((r, i) => (
+                <tr key={`${r.n}-${r.slug}-${i}`} onClick={() => void fetchPlan((u) => fetch(u), r.n).then(setDetail).catch(() => setDetail(null))}>
+                  <td className="mono dim">#{esc(String(r.n))}</td>
+                  <td>{esc(r.title)}</td>
+                  <td dangerouslySetInnerHTML={{ __html: stBadge(r.state) }} />
+                  <td className="mono dim">{esc(r.owner_name || '-')}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </section>
 
-      {detail && d.length >= 3 && (
+      {detail && detail.plans.length > 0 && (
         <div className="ticket-detail" role="dialog" aria-modal="true">
           <div className="td-backdrop" onClick={() => setDetail(null)} />
           <div className="td-panel">
             <div className="td-head" style={{ display: 'flex', alignItems: 'center' }}>
-              <span className="mono dim">plan #{esc(d[0])} · {esc(d[1])} · {esc(d[2] ?? '')}</span>
+              <span className="mono dim">plan #{esc(String(detail.n))} · {esc(detail.plans[0].state)}</span>
               <button type="button" className="td-close" onClick={() => setDetail(null)}>✕</button>
             </div>
-            <h2>{esc(cells(detail).title)}</h2>
-            <p className="td-desc">{esc(d[3] ?? '')}</p>
-            <div className="td-row">
-              <span className="mono dim">rides tickets: {esc(cells(detail).tickets || '-')}</span>
-            </div>
+            {detail.plans.map((p) => (
+              <div key={p.slug}>
+                <h2>{esc(p.title)}</h2>
+                <pre className="td-desc" style={{ whiteSpace: 'pre-wrap' }}>{p.body}</pre>
+              </div>
+            ))}
           </div>
         </div>
       )}

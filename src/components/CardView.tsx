@@ -1,8 +1,6 @@
-import type { HfsCategory, HfsResult } from '../vendor/jev/policy';
-
 /**
  * CardView — ONE card anatomy, re-implemented in React from pi-durable-news-agent's
- * browser client (MIT; see `vendor/jev/VENDOR.md`). Its components are Vue and are
+ * browser client (MIT). Its components are Vue and are
  * NOT imported; the SHAPE of a card is, because the near-loop page is meant to look
  * like a sibling of that app rather than a new language:
  *
@@ -12,9 +10,7 @@ import type { HfsCategory, HfsResult } from '../vendor/jev/policy';
  * plan. The five shapes are the five the news client renders; anything else falls back
  * to `brief`, exactly as its own registry does for an unknown component.
  *
- * The scores are jev's vocabulary, never ours: `HfsResult` comes from the vendored
- * policy, and a card with no classification says "Not ranked yet" — it never invents a
- * number to fill the slot.
+ * A card carries no score (plan 449: the ranking door is retired); it never invents a number to fill the slot.
  */
 
 export const CARD_SHAPES = ['headline', 'brief', 'signal_alert', 'fact_check', 'hype_watch'] as const;
@@ -51,8 +47,6 @@ export interface NearCard {
   source: string;
   sourceHref?: string;
   age?: string;
-  /** jev's ranking, when a classification exists */
-  hfs?: HfsResult;
   actions: CardAction[];
   glyph?: string;
 }
@@ -64,32 +58,6 @@ export function shapeOf(raw: string): CardShape {
   return 'brief';
 }
 
-const HFS_NAMES: Record<HfsCategory, string> = { signal: 'Signal', facts: 'Facts', hype: 'Hype' };
-
-/** Score and confidence, in the pills the news client uses: each chip fills to its
- *  score in its own category colour, and the primary category is the emphasised one. */
-function HfsChips({ hfs }: { hfs?: HfsResult }) {
-  if (!hfs) return <span className="hfs pending">Not ranked yet</span>;
-  return (
-    <div className="hfs" aria-label={`Ranked by jev: ${hfs.ranked.map((r) => `${HFS_NAMES[r.category]} ${r.score}`).join(', ')}`}>
-      {hfs.ranked.map((r, i) => (
-        <span
-          key={r.category}
-          className={`hfs-chip ${r.category}${i === 0 ? ' primary' : ''}${hfs.labels.includes(r.category) ? ' label' : ''}`}
-          style={{ ['--fill' as string]: `${Math.max(0, Math.min(100, r.score))}%` }}
-          title={`${HFS_NAMES[r.category]} ${r.score} of 100, confidence ${Math.round(r.confidence * 100)} percent, ranked by jev`}
-        >
-          {HFS_NAMES[r.category]} <strong>{r.score}</strong>
-        </span>
-      ))}
-      {hfs.suspectCombo && (
-        <span className="hfs-warn" title="Hype and signal without facts">
-          check it
-        </span>
-      )}
-    </div>
-  );
-}
 
 /** The shape's own body. Five cases, one place — so no shape can drift from another. */
 function Body({ card }: { card: NearCard }) {
@@ -177,7 +145,6 @@ export default function CardView({ card }: { card: NearCard }) {
           <Body card={card} />
         </div>
         <div className="card-foot">
-          <HfsChips hfs={card.hfs} />
           <span className="grow" />
           {card.actions.map((a) =>
             a.href ? (

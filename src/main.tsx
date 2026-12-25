@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import './fonts.css';
 import './hall.css';
 // The original hall board's kit, scoped to #livehall. Imported HERE and not by a CSS
 // @import inside hall.css: CSS requires @import to come first, so the one that sat at the
